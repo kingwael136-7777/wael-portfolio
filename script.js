@@ -1,26 +1,12 @@
-const $=s=>document.querySelector(s), esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const dlg=$("#dlg"), dbody=$("#dlg-body");
-$("#projects-grid").innerHTML=PROJECTS.map(p=>`<article class="card project">
- ${p.img?`<img src="${p.img}" alt="${esc(p.title)} dashboard screenshot" loading="lazy">`:`<div class="ph" role="img" aria-label="Screenshot to be added">Dashboard screenshot to be added</div>`}
- <div class="pad"><h3>${esc(p.title)}</h3><p>${esc(p.desc)}</p>
- <ul class="tags">${p.tools.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
- <button class="btn ghost" data-p="${p.id}">View details</button></div></article>`).join("");
-$("#certs-grid").innerHTML=CERTS.map((c,i)=>`<article class="card cert">${c.img?`<button class="thumb" data-c="${i}" aria-label="View certificate: ${esc(c.title)}"><img src="${c.img}" alt="${esc(c.title)} certificate" loading="lazy"></button>`:`<div class="ph">Certificate image to be added</div>`}
- <div class="pad"><h3>${esc(c.title)}</h3><p>${esc(c.org)}<br><small>${esc(c.date)}</small></p>${c.link?`<a href="${c.link}" target="_blank" rel="noopener">Verify credential</a>`:""}</div></article>`).join("");
-document.addEventListener("click",e=>{
- const p=e.target.closest("[data-p]"), c=e.target.closest("[data-c]");
- if(p){const x=PROJECTS.find(q=>q.id===p.dataset.p), L=x.links,
-  btn=(k,t)=>L[k]?`<a class="btn" href="${L[k]}" target="_blank" rel="noopener">${t}</a>`:`<span class="btn off" aria-disabled="true">${t}: link to be added</span>`;
-  dbody.innerHTML=`<h2>${esc(x.title)}</h2><ul class="tags">${x.tools.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
-  ${x.gallery.length?`<div class="gal">${x.gallery.map(g=>`<img src="${g}" alt="${esc(x.title)} screenshot" loading="lazy">`).join("")}</div>`:`<div class="ph">Dashboard screenshot to be added</div>`}
-  <p>${esc(x.desc)}</p>${x.status?`<p><strong>Status:</strong> ${esc(x.status)}</p>`:""}
-  <div class="two"><div><h3>Key features</h3><ul>${x.features.map(f=>`<li>${esc(f)}</li>`).join("")}</ul></div>
-  <div><h3>Key analytical questions</h3><ul>${x.questions.map(f=>`<li>${esc(f)}</li>`).join("")}</ul></div></div>
-  <div class="actions">${btn("live","Live dashboard")}${btn("file","Download file")}${btn("linkedin","LinkedIn post")}${btn("github","GitHub")}</div>`;dlg.showModal();}
- else if(c){const x=CERTS[c.dataset.c];dbody.innerHTML=`<h2>${esc(x.title)}</h2><img class="big" src="${x.img}" alt="${esc(x.title)} certificate">`;dlg.showModal();}
- else if(e.target===dlg||e.target.closest("[data-close]"))dlg.close();
-});
-const nav=$("#nav"),tg=$("#menu-toggle");
-tg.addEventListener("click",()=>{const o=nav.classList.toggle("open");tg.setAttribute("aria-expanded",o)});
-nav.addEventListener("click",e=>{if(e.target.tagName==="A"){nav.classList.remove("open");tg.setAttribute("aria-expanded","false")}});
-$("#year").textContent=new Date().getFullYear();
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=s=>{if(!s)return '';try{let u=new URL(s,location.href);return ['https:','http:'].includes(u.protocol)?esc(u.href):''}catch{return ''}};
+let PROJECTS=[], CERTS=[];
+const dlg=$('#dlg'), dbody=$('#dlg-body');
+function render(){
+ $('#projects-grid').innerHTML=PROJECTS.map(p=>`<article class="card project">${p.img?`<img src="${safeUrl(p.img)}" alt="${esc(p.title)} dashboard screenshot" loading="lazy">`:`<div class="ph" role="img" aria-label="Screenshot to be added">Dashboard screenshot to be added</div>`}<div class="pad"><h3>${esc(p.title)}</h3><p>${esc(p.desc)}</p><ul class="tags">${p.tools.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><button class="btn ghost" data-p="${esc(p.id)}">View details</button>${safeUrl(p.projectUrl)?` <a class="btn" href="${safeUrl(p.projectUrl)}" target="_blank" rel="noopener noreferrer">زيارة المشروع</a>`:''}</div></article>`).join('');
+ $('#certs-grid').innerHTML=CERTS.map((c,i)=>`<article class="card cert">${c.img?`<button class="thumb" data-c="${i}" aria-label="View certificate: ${esc(c.title)}"><img src="${safeUrl(c.img)}" alt="${esc(c.title)} certificate" loading="lazy"></button>`:`<div class="ph">Certificate image to be added</div>`}<div class="pad"><h3>${esc(c.title)}</h3><p>${esc(c.org)}<br><small>${esc(c.date)}</small></p>${safeUrl(c.link)?`<a href="${safeUrl(c.link)}" target="_blank" rel="noopener">Verify credential</a>`:''}</div></article>`).join('');
+}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-p]'),c=e.target.closest('[data-c]');if(p){const x=PROJECTS.find(q=>q.id===p.dataset.p);if(!x)return;const btn=(k,t)=>safeUrl(x.links[k])?`<a class="btn" href="${safeUrl(x.links[k])}" target="_blank" rel="noopener">${t}</a>`:`<span class="btn off" aria-disabled="true">${t}: link to be added</span>`;dbody.innerHTML=`<h2>${esc(x.title)}</h2><ul class="tags">${x.tools.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${x.gallery.length?`<div class="gal">${x.gallery.map(g=>`<img src="${safeUrl(g)}" alt="${esc(x.title)} screenshot" loading="lazy">`).join('')}</div>`:`<div class="ph">Dashboard screenshot to be added</div>`}<p>${esc(x.desc)}</p>${x.status?`<p><strong>Status:</strong> ${esc(x.status)}</p>`:''}<div class="two"><div><h3>Key features</h3><ul>${x.features.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div><div><h3>Key analytical questions</h3><ul>${x.questions.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div></div><div class="actions">${btn('live','Live dashboard')}${btn('file','Download file')}${btn('linkedin','LinkedIn post')}${btn('github','GitHub')}</div>`;dlg.showModal()}else if(c){const x=CERTS[Number(c.dataset.c)];if(!x)return;dbody.innerHTML=`<h2>${esc(x.title)}</h2><img class="big" src="${safeUrl(x.img)}" alt="${esc(x.title)} certificate">`;dlg.showModal()}else if(e.target===dlg||e.target.closest('[data-close]'))dlg.close()});
+const nav=$('#nav'),tg=$('#menu-toggle');tg.addEventListener('click',()=>{const o=nav.classList.toggle('open');tg.setAttribute('aria-expanded',o)});nav.addEventListener('click',e=>{if(e.target.tagName==='A'){nav.classList.remove('open');tg.setAttribute('aria-expanded','false')}});$('#year').textContent=new Date().getFullYear();
+const arr=x=>Array.isArray(x)?x:[];
+fetch('/api/content',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('offline');return r.json()}).then(d=>{PROJECTS=arr(d.projects).map(x=>({id:x.id,title:x.title,projectUrl:x.project_url,desc:x.description,tools:arr(x.tools),features:arr(x.features),questions:arr(x.questions),status:x.status,img:x.cover_url,gallery:arr(x.gallery_urls),links:{live:x.live_url,file:x.file_url,linkedin:x.linkedin_url,github:x.github_url}}));CERTS=arr(d.certifications).map(x=>({title:x.title,org:x.organization,date:x.date_label,img:x.image_url,link:x.verification_url}));render()}).catch(()=>{$('#projects-grid').textContent='Projects are temporarily unavailable.';$('#certs-grid').textContent='Certificates are temporarily unavailable.'});
