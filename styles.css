@@ -45,4 +45,5 @@ footer ul{list-style:none;display:flex;gap:18px;padding:0;margin:0 0 8px}
 @media(max-width:800px){.hero .wrap{grid-template-columns:1fr}.portrait{max-width:340px;aspect-ratio:1}
 #menu-toggle{display:block}nav{display:none;position:absolute;top:64px;left:0;right:0;background:var(--bg);border-bottom:1px solid var(--line);padding:14px 22px}
 nav.open{display:block}nav ul{flex-direction:column;gap:14px}.two{grid-template-columns:1fr}section{padding:60px 0}}
+@media(max-width:600px){.hero .portrait{width:min(100%,304px);height:auto;aspect-ratio:4/5;object-fit:cover;object-position:top center;margin-inline:auto}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
