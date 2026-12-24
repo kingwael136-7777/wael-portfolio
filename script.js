@@ -470,11 +470,14 @@
 
     var state = remembered ? 'done' : 'idle';
     var armed = !remembered && !window.location.hash;
+    var playedOnce = remembered;
+    var fadeFrame = 0;
 
     function paint() {
       chip.hidden = false;
       chip.classList.toggle('is-playing', state === 'playing');
-      if (label) label.textContent = state === 'playing' ? 'Playing' : (state === 'done' ? 'Replay' : 'Welcome');
+      chip.classList.toggle('is-ready', state === 'idle' && !playedOnce);
+      if (label) label.textContent = state === 'playing' ? 'Playing' : (state === 'done' ? 'Replay' : 'Play welcome');
       chip.setAttribute('aria-label',
         state === 'playing' ? 'Stop the spoken welcome' :
         state === 'done' ? 'Replay the spoken welcome' : 'Play the spoken welcome');
@@ -486,26 +489,39 @@
 
     function fadeIn() {
       var started = 0;
+      if (fadeFrame) window.cancelAnimationFrame(fadeFrame);
       audio.volume = 0;
-      window.requestAnimationFrame(function step(now) {
+      fadeFrame = window.requestAnimationFrame(function step(now) {
+        fadeFrame = 0;
         if (!started) started = now;
         var k = Math.min(1, (now - started) / 400);
         audio.volume = 0.7 * k;
-        if (k < 1 && !audio.paused) window.requestAnimationFrame(step);
+        if (k < 1 && !audio.paused) fadeFrame = window.requestAnimationFrame(step);
       });
     }
 
     function play() {
       if (state === 'playing') return;
       if (document.querySelector('dialog[open]')) return;
-      armed = false;
       try { audio.currentTime = 0; } catch (err) {}
       state = 'playing';
-      remember();
       paint();
       var attempt = audio.play();
-      if (attempt && attempt.catch) {
-        attempt.catch(function () { state = 'idle'; paint(); });
+      if (attempt && typeof attempt.then === 'function') {
+        attempt.then(function () {
+          playedOnce = true;
+          remember();
+          disarm();
+          paint();
+        }, function () {
+          /* the browser refused it without a real gesture: stay armed for the next one */
+          state = 'idle';
+          paint();
+        });
+      } else {
+        playedOnce = true;
+        remember();
+        disarm();
       }
       fadeIn();
     }
@@ -523,18 +539,35 @@
     audio.addEventListener('ended', function () { state = 'done'; paint(); });
     audio.addEventListener('error', function () { chip.hidden = true; });
 
-    function firstGesture() {
+    /* Autoplay: the first genuine gesture anywhere on the page starts the welcome.
+       pointerdown / touchstart / mousedown / click / keydown are the ones browsers
+       count as user activation; wheel / touchmove / scroll are a best effort (Chrome
+       does not grant activation for a scroll, so play() may be refused there). */
+    var GESTURES = ['pointerdown', 'touchstart', 'mousedown', 'click', 'keydown', 'wheel', 'touchmove', 'scroll'];
+    var SKIP_KEYS = { Shift: 1, Control: 1, Alt: 1, Meta: 1, Tab: 1, Escape: 1 };
+
+    function onGesture(ev) {
       if (!armed) return;
-      window.removeEventListener('scroll', firstGesture);
-      window.removeEventListener('click', firstGesture, true);
+      if (chip.contains && ev.target && chip.contains(ev.target)) return;
+      if (ev.type === 'keydown' && SKIP_KEYS[ev.key]) return;
       if (document.querySelector('dialog[open]')) return;
       play();
     }
 
-    if (armed) {
-      window.addEventListener('scroll', firstGesture, { passive: true });
-      window.addEventListener('click', firstGesture, true);
+    function arm() {
+      for (var i = 0; i < GESTURES.length; i++) {
+        window.addEventListener(GESTURES[i], onGesture, { capture: true, passive: true });
+      }
     }
+
+    function disarm() {
+      armed = false;
+      for (var i = 0; i < GESTURES.length; i++) {
+        window.removeEventListener(GESTURES[i], onGesture, true);
+      }
+    }
+
+    if (armed) arm();
     paint();
   })();
 
@@ -886,4 +919,149 @@
   /* the project cards and certificates arrive after the first paint */
   window.setTimeout(function () { collectKeep(); refreshKeep(true); }, 1400);
   window.setTimeout(function () { collectKeep(); refreshKeep(true); }, 3600);
+})();
+
+/* =========================================================
+   Robot speech bubbles.
+   When the pointer rests on something worth opening, the robot
+   says one short line in Egyptian Arabic. One bubble at a time,
+   attached to the robot, never in the way of a click, and the
+   same element is only greeted once. On touch there is no hover
+   (and the robot is hidden), so the same bubble shows on its own,
+   at most three times, as sections come into view.
+   ========================================================= */
+(function () {
+  'use strict';
+
+  var RULES = [
+    { sel: '#contact-form button[type="submit"], #contact-form .btn', line: 'ابعتلي رسالة من هنا ✉️' },
+    { sel: '#contact-form input, #contact-form textarea', line: 'اكتب هنا وأنا هوصله' },
+    { sel: '.hero-actions .btn', line: 'دوس هنا وابدأ' },
+    { sel: '.nav-cta', line: 'كلمني من هنا' },
+    { sel: '.nav-links a', line: 'خد لفة هنا' },
+    { sel: '.project', line: 'دوس شوف المشروع ده 👀' },
+    { sel: '.cert-card', line: 'دي معتمدة، افتحها' },
+    { sel: '.tool', line: 'دي حاجة بعرفها كويس' },
+    { sel: '.service', line: 'الخدمة دي ممكن تفيدك' },
+    { sel: '.social-rail a, .footer a', line: 'تابعني من هنا' }
+  ];
+
+  var SECTIONS = [
+    { sel: '#top', line: 'أهلاً بيك، خد لفة 👋' },
+    { sel: '#work', line: 'المشاريع هنا تحت 👀' },
+    { sel: '#certs', line: 'الشهادات كلها معتمدة' },
+    { sel: '#contact', line: 'عايز تكلمني؟ الفورم هنا' }
+  ];
+
+  var robot = document.querySelector('.robot');
+  var fine = window.matchMedia('(hover: hover) and (pointer: fine)');
+  var onRobot = !!(robot && fine.matches);
+
+  var bubble = document.createElement('div');
+  bubble.className = 'robot-bubble' + (onRobot ? '' : ' is-float');
+  bubble.setAttribute('aria-hidden', 'true');
+  (onRobot ? robot : document.body).appendChild(bubble);
+
+  var showTimer = 0;
+  var hideTimer = 0;
+  var current = null;
+  var seen = (typeof WeakSet === 'function') ? new WeakSet() : null;
+  var greeted = [];
+
+  function already(el) {
+    if (seen) return seen.has(el);
+    return greeted.indexOf(el) >= 0;
+  }
+
+  function mark(el) {
+    if (seen) seen.add(el); else greeted.push(el);
+  }
+
+  function place() {
+    if (!onRobot) return;
+    bubble.style.left = '0px';
+    var bw = bubble.offsetWidth || 0;
+    var rect = robot.getBoundingClientRect();
+    var left = Math.round((robot.offsetWidth - bw) / 2);
+    var abs = rect.left + left;
+    var vw = window.innerWidth;
+    if (abs < 8) left += 8 - abs;
+    var over = (abs + bw) - (vw - 8);
+    if (over > 0) left -= over;
+    bubble.style.left = left + 'px';
+    var tail = Math.round((rect.width / 2) - left - 5);
+    bubble.style.setProperty('--tail', Math.max(11, Math.min(bw - 16, tail)) + 'px');
+  }
+
+  function hide() {
+    bubble.classList.remove('is-on');
+    window.clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(function () {
+      if (!bubble.classList.contains('is-on')) bubble.textContent = '';
+    }, 320);
+  }
+
+  function say(line) {
+    if (!line) return;
+    window.clearTimeout(showTimer);
+    bubble.textContent = line;
+    bubble.classList.add('is-on');
+    place();
+    window.clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(hide, 3600);
+  }
+
+  if (onRobot) {
+    /* hover: rest on something for a moment and the robot says one line */
+    document.addEventListener('pointerover', function (event) {
+      var node = event.target;
+      if (!node || !node.closest) return;
+      var hit = null;
+      var rule = null;
+      for (var i = 0; i < RULES.length; i++) {
+        hit = node.closest(RULES[i].sel);
+        if (hit) { rule = RULES[i]; break; }
+      }
+      if (!hit) {
+        current = null;
+        window.clearTimeout(showTimer);
+        return;
+      }
+      if (hit === current) return;
+      current = hit;
+      window.clearTimeout(showTimer);
+      if (already(hit)) return;
+      showTimer = window.setTimeout(function () {
+        if (!hit.isConnected || hit !== current) return;
+        mark(hit);
+        say(rule.line);
+      }, 460);
+    }, true);
+
+    document.addEventListener('pointerdown', function () { hide(); }, true);
+    window.addEventListener('scroll', function () { if (bubble.classList.contains('is-on')) place(); }, { passive: true });
+  } else if ('IntersectionObserver' in window) {
+    /* touch: no hover and no robot on screen, so show it sparingly by section */
+    var shown = 0;
+    window.setTimeout(function () {
+      var io = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          var entry = entries[i];
+          if (!entry.isIntersecting) continue;
+          var line = entry.target.getAttribute('data-robot-line');
+          io.unobserve(entry.target);
+          if (!line || shown >= 3) continue;
+          shown++;
+          say(line);
+        }
+      }, { threshold: 0.4 });
+
+      for (var k = 0; k < SECTIONS.length; k++) {
+        var section = document.querySelector(SECTIONS[k].sel);
+        if (!section) continue;
+        section.setAttribute('data-robot-line', SECTIONS[k].line);
+        io.observe(section);
+      }
+    }, 1600);
+  }
 })();
