@@ -977,18 +977,22 @@
     if (seen) seen.add(el); else greeted.push(el);
   }
 
+  var pointerX = 0;
+
+  document.addEventListener('pointermove', function (event) {
+    if (typeof event.clientX === 'number') pointerX = event.clientX;
+  }, { capture: true, passive: true });
+
   function place() {
     if (!onRobot) return;
-    bubble.style.left = '0px';
     var bw = bubble.offsetWidth || 0;
     var rect = robot.getBoundingClientRect();
-    var left = Math.round((robot.offsetWidth - bw) / 2);
-    var abs = rect.left + left;
     var vw = window.innerWidth;
-    if (abs < 8) left += 8 - abs;
-    var over = (abs + bw) - (vw - 8);
-    if (over > 0) left -= over;
-    bubble.style.left = left + 'px';
+    /* grow away from the pointer, so the bubble stays off what the visitor is looking at */
+    var left = pointerX <= rect.left + rect.width / 2 ? 0 : Math.round(rect.width - bw);
+    if (rect.left + left < 8) left = 8 - rect.left;
+    if (rect.left + left + bw > vw - 8) left = (vw - 8 - bw) - rect.left;
+    bubble.style.left = Math.round(left) + 'px';
     var tail = Math.round((rect.width / 2) - left - 5);
     bubble.style.setProperty('--tail', Math.max(11, Math.min(bw - 16, tail)) + 'px');
   }
