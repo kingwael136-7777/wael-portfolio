@@ -226,6 +226,66 @@
     });
   }
 
+  /* ---------- certificates: real certificate images, shipped with the build ---------- */
+  var CERT_IMAGES = {
+    'general knowledge of computer networks (arabic)': 'cert-networks.webp',
+    'internet of things technology and applications': 'cert-iot.webp',
+    'hcia-security v4.0 course (arabic)': 'cert-hcia-security.webp',
+    'search and ai (arabic)': 'cert-search-ai.webp',
+    'development and basic concepts of cloud computing (arabic)': 'cert-cloud.webp',
+    'data fundamentals': 'cert-ibm-data-fundamentals.webp',
+    'database principles and applications: based on opengauss': 'cert-database.webp',
+    'microsoft office specialist: powerpoint 2010': 'cert-microsoft-powerpoint.webp',
+    'from scratch to your first online sales (certificate of attendance, 3 hours)': 'cert-benghanem-sales.webp'
+  };
+
+  function certKey(title) {
+    return String(title || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  /* ---------- certificates: issuer marks, drawn flat so they read as one set ---------- */
+  var CERT_SEAL = '<span class="cert-seal" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">' +
+    '<circle cx="12" cy="9.3" r="6.1" fill="#D8332A"/>' +
+    '<path d="M8.7 14.1 7.3 21.4 12 19l4.7 2.4-1.4-7.3Z" fill="#D8332A" fill-opacity=".55"/>' +
+    '<circle cx="12" cy="9.3" r="2.5" fill="#F7F1ED" fill-opacity=".92"/></svg></span>';
+
+  var MARK_HUAWEI = '<svg class="cert-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="#CF0A2C">' +
+    [0, 45, 90, 135, 180, 225, 270, 315].map(function (angle) {
+      return '<ellipse cx="24" cy="12.2" rx="5.2" ry="9" transform="rotate(' + angle + ' 24 24)"/>';
+    }).join('') + '</g></svg>';
+
+  var MARK_IBM = '<svg class="cert-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
+    '<rect x="7.5" y="7.5" width="33" height="33" rx="9" fill="#1F70C1"/>' +
+    '<text x="24" y="30.4" text-anchor="middle" font-family="Bricolage Grotesque, Inter, Arial, sans-serif" font-size="14" font-weight="800" letter-spacing="-.3" fill="#FFFFFF">IBM</text></svg>';
+
+  var MARK_MICROSOFT = '<svg class="cert-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
+    '<rect x="10.7" y="10.7" width="12.2" height="12.2" fill="#F25022"/>' +
+    '<rect x="25.1" y="10.7" width="12.2" height="12.2" fill="#7FBA00"/>' +
+    '<rect x="10.7" y="25.1" width="12.2" height="12.2" fill="#00A4EF"/>' +
+    '<rect x="25.1" y="25.1" width="12.2" height="12.2" fill="#FFB900"/></svg>';
+
+  var MARK_GLOBE = '<svg class="cert-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
+    '<g fill="none" stroke="#4A1418" stroke-width="2">' +
+    '<circle cx="24" cy="24" r="13.4"/>' +
+    '<ellipse cx="24" cy="24" rx="6.1" ry="13.4"/>' +
+    '<path d="M10.6 24h26.8M12.7 16.6h22.6M12.7 31.4h22.6"/></g>' +
+    '<circle cx="32.6" cy="16.6" r="3.4" fill="#D8332A"/></svg>';
+
+  var MARK_GENERIC = '<svg class="cert-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
+    '<rect x="13" y="9.5" width="22" height="27" rx="3.4" fill="none" stroke="#4A1418" stroke-width="2"/>' +
+    '<path d="M18.5 17h11M18.5 22h11M18.5 27h6.5" stroke="#4A1418" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="31.5" cy="32.5" r="4.6" fill="#D8332A"/></svg>';
+
+  function issuerMark(cert) {
+    var org = String(cert.organization || '');
+    var key = (org && org !== cert.title ? org : '').toLowerCase();
+    if (key.indexOf('huawei') !== -1) return MARK_HUAWEI;
+    if (key.indexOf('ibm') !== -1) return MARK_IBM;
+    if (key.indexOf('microsoft') !== -1) return MARK_MICROSOFT;
+    if (key.indexOf('benghanem') !== -1) return MARK_GLOBE;
+    return MARK_GENERIC;
+  }
+
   /* ---------- render: certificates ---------- */
   function renderCerts(certs) {
     var list = $('#cert-list');
@@ -239,17 +299,26 @@
 
     list.innerHTML = certs.map(function (cert) {
       var verify = safeUrl(cert.verification_url);
-      var year = shortDate(cert.date_label);
+      var stamp = shortDate(cert.date_label);
+      var photo = CERT_IMAGES[certKey(cert.title)] || '';
       var org = cert.organization && cert.organization !== cert.title ? cert.organization : '';
       var meta = [org, cert.date_label].filter(Boolean).join(' · ');
       return '' +
         '<li class="reveal">' +
-          '<span class="cert-year">' + esc(year || '—') + '</span>' +
-          '<div>' +
-            '<h3>' + esc(cert.title) + '</h3>' +
-            (meta ? '<p>' + esc(meta) + '</p>' : '') +
-          '</div>' +
-          (verify ? '<a class="cert-verify" href="' + esc(verify) + '" target="_blank" rel="noopener">Verify</a>' : '<span></span>') +
+          '<article class="cert-card">' +
+            '<div class="cert-visual">' +
+              (photo
+                ? '<img class="cert-photo" src="' + photo + '" alt="' + esc(cert.title) + ' certificate" width="800" height="600" loading="lazy" decoding="async">'
+                : issuerMark(cert) +
+                  (stamp && stamp !== '\u2014' ? '<span class="cert-stamp">' + esc(stamp) + '</span>' : '') +
+                  CERT_SEAL) +
+            '</div>' +
+            '<div class="cert-body">' +
+              '<h3>' + esc(cert.title) + '</h3>' +
+              (meta ? '<p class="cert-meta">' + esc(meta) + '</p>' : '') +
+              (verify ? '<a class="cert-verify" href="' + esc(verify) + '" target="_blank" rel="noopener">Verify</a>' : '') +
+            '</div>' +
+          '</article>' +
         '</li>';
     }).join('');
 
@@ -307,26 +376,6 @@
     if (workTitle) workTitle.textContent = projects.length + ' dashboards';
   }
 
-  /* ---------- render: service images from project covers ---------- */
-  function hydrateServiceImages(projects) {
-    $$('.service-media').forEach(function (media, index) {
-      var key = (media.dataset.match || '').toLowerCase();
-      var match = null;
-      if (key) {
-        match = projects.filter(function (p) {
-          return String(p.title || '').toLowerCase().indexOf(key) !== -1;
-        })[0] || null;
-      }
-      if (!match) match = projects[index] || null;
-      var cover = match ? safeUrl(match.cover_url) : '';
-      var img = $('img', media);
-      if (!cover || !img) { media.classList.add('is-empty'); if (img) img.remove(); return; }
-      img.src = cover;
-      img.alt = match.title + ' dashboard preview';
-      img.addEventListener('error', function () { media.classList.add('is-empty'); img.remove(); });
-    });
-  }
-
   /* ---------- nav ---------- */
   var navToggle = $('.nav-toggle');
   var navLinks = $('#nav-links');
@@ -343,25 +392,65 @@
     });
   }
 
-  /* ---------- contact form ---------- */
+  /* ---------- contact form (Web3Forms) ---------- */
+  var WEB3FORMS_KEY = '291badc2-d7be-474e-b848-f15543d9d1ea';
   var form = $('#contact-form');
   if (form) {
+    var note = $('#form-note');
+    var sendButton = form.querySelector('button[type="submit"]');
+    var sendLabel = sendButton ? sendButton.textContent : 'Send message';
+    var sending = false;
+
+    var setNote = function (text, tone) {
+      if (!note) return;
+      note.textContent = text;
+      note.style.color = tone === 'ok' ? '#1C7A4B' : (tone === 'err' ? 'var(--red)' : '');
+    };
+
     form.addEventListener('submit', function (event) {
       event.preventDefault();
+      if (sending) return;
+
       var name = form.elements.name.value.trim();
       var email = form.elements.email.value.trim();
       var message = form.elements.message.value.trim();
-      var note = $('#form-note');
-      if (!name || !email || !message) {
-        if (note) { note.textContent = 'Please fill in all three fields.'; note.style.color = 'var(--red)'; }
+
+      if (form.elements.botcheck && form.elements.botcheck.checked) {
+        setNote('Thanks, I\u2019ll come back to you.', 'ok');
+        form.reset();
         return;
       }
-      var subject = 'Portfolio enquiry from ' + name;
-      var body = message + '\n\n' + name + '\n' + email;
-      window.location.href = 'mailto:' + EMAIL +
-        '?subject=' + encodeURIComponent(subject) +
-        '&body=' + encodeURIComponent(body);
-      if (note) { note.textContent = 'Opening your email app…'; note.style.color = ''; }
+      if (!name || !email || !message) { setNote('Please fill in all three fields.', 'err'); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setNote('That email address does not look right.', 'err'); return; }
+
+      sending = true;
+      if (sendButton) { sendButton.disabled = true; sendButton.textContent = 'Sending\u2026'; }
+      setNote('Sending\u2026', '');
+
+      fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_KEY,
+          subject: 'Portfolio enquiry from ' + name,
+          from_name: 'wael-portfolio',
+          name: name,
+          email: email,
+          replyto: email,
+          message: message
+        })
+      }).then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok || !data.success) throw new Error((data && data.message) || 'send failed');
+          form.reset();
+          setNote('Thanks, I\u2019ll come back to you.', 'ok');
+        });
+      }).catch(function () {
+        setNote('That did not send. Try again, or email me directly at ' + EMAIL + '.', 'err');
+      }).then(function () {
+        sending = false;
+        if (sendButton) { sendButton.disabled = false; sendButton.textContent = sendLabel; }
+      });
     });
   }
 
@@ -384,7 +473,6 @@
     renderWork(projects);
     renderCerts(certs);
     renderCounters(projects, certs);
-    hydrateServiceImages(projects);
     observeReveals(document);
   }).catch(function () {
     var grid = $('#work-grid');
@@ -398,16 +486,21 @@
 })();
 
 /* =========================================================
-   Small robot companion for the hero (desktop only).
-   Follows the pointer with eased lag, eyes track it, blinks,
-   and hops when anything on the page is clicked. Pure SVG,
-   pointer-events:none, transform-only, respects reduced motion.
+   Small robot companion (desktop only).
+   Fixed to the viewport, so it follows the pointer anywhere on
+   the page - hero, Work, Certificates, Contact - and keeps
+   following while the page scrolls. It trails a little behind
+   and below the pointer, stays inside the viewport, and keeps
+   clear of headings, links and buttons. Eyes track the pointer,
+   it blinks, and it hops when anything on the page is clicked.
+   Pure SVG, pointer-events:none, transform-only, clamped,
+   respects reduced motion, hidden on touch and small screens.
    ========================================================= */
 (function () {
   'use strict';
 
-  var art = document.querySelector('.hero-art');
-  if (!art) return;
+  var hero = document.querySelector('.hero-art');
+  if (!hero) return;
 
   var SVG = [
     '<svg viewBox="0 0 96 100" role="presentation" focusable="false" xmlns="http://www.w3.org/2000/svg">',
@@ -431,93 +524,243 @@
   robot.className = 'robot';
   robot.setAttribute('aria-hidden', 'true');
   robot.innerHTML = '<div class="robot-inner"><div class="robot-hop">' + SVG + '</div></div>';
-  art.appendChild(robot);
+  document.body.appendChild(robot);
 
   var pupils = Array.prototype.slice.call(robot.querySelectorAll('.pupil'));
+
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var narrow = window.matchMedia('(max-width: 767px)');
+  var coarse = window.matchMedia('(pointer: coarse)');
+
+  var EDGE = 12;     /* gap from the viewport edges */
+  var GAP = 26;      /* gap between the pointer and the robot */
+  var NAV_GAP = 8;   /* gap under the sticky nav */
+
+  /* things the robot must not sit on top of: headings, links, buttons, the rails */
+  var KEEP_CLEAR = 'h1,h2,h3,h4,p,li,.btn,.cert-verify,.contact-cards a,.social-rail,.badge-card,.stat-num,.footer a,input,textarea,select';
 
   var cur = { x: 0, y: 0 };
   var goal = { x: 0, y: 0 };
   var pointer = null;
   var running = false;
+  var placed = false;
+  var pick = -1;
 
-  function setPos() {
-    robot.style.transform = 'translate3d(' + cur.x.toFixed(2) + 'px,' + cur.y.toFixed(2) + 'px,0)';
+  var keepEls = [];
+  var keepRects = [];
+  var rectsAt = 0;
+  var elsAt = 0;
+
+  function now() {
+    return (window.performance && window.performance.now) ? window.performance.now() : Date.now();
   }
 
-  /* the robot parks at right:1.5% bottom:0 in CSS; these are how far it may travel from there */
-  function range() {
-    var aw = art.clientWidth, ah = art.clientHeight;
-    var rw = robot.offsetWidth, rh = robot.offsetHeight;
-    var homeLeft = aw - rw * 1.015;
-    var homeTop = ah - rh;
-    return {
-      minX: -homeLeft, maxX: aw * 0.015,
-      minY: -homeTop, maxY: 0,
-      cx: homeLeft + rw / 2, cy: homeTop + rh / 2
-    };
+  function live() { return !narrow.matches && !coarse.matches; }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  function navHeight() {
+    var bar = document.querySelector('.topbar');
+    return bar ? bar.getBoundingClientRect().height : 0;
   }
 
-  function aim(clientX, clientY) {
-    var box = art.getBoundingClientRect();
-    var r = range();
-    var inside = clientX > box.left - 80 && clientX < box.right + 80 &&
-                 clientY > box.top - 80 && clientY < box.bottom + 80;
-    if (!inside) { goal.x = 0; goal.y = 0; }
-    else {
-      goal.x = Math.max(r.minX, Math.min(r.maxX, clientX - (box.left + r.cx)));
-      goal.y = Math.max(r.minY, Math.min(r.maxY, clientY - (box.top + r.cy)));
+  /* where the robot may sit: inside the viewport, below the sticky nav */
+  function box() {
+    var w = robot.offsetWidth || 84, h = robot.offsetHeight || 88;
+    var minX = EDGE;
+    var minY = navHeight() + NAV_GAP;
+    var maxX = Math.max(minX, window.innerWidth - EDGE - w);
+    var maxY = Math.max(minY, window.innerHeight - EDGE - h);
+    return { w: w, h: h, minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+  }
+
+  function collectKeep() {
+    var list = document.querySelectorAll(KEEP_CLEAR);
+    keepEls = [];
+    for (var i = 0; i < list.length; i++) keepEls.push(list[i]);
+    elsAt = now();
+  }
+
+  function refreshKeep(force) {
+    var t = now();
+    if (!force && t - rectsAt < 130) return;
+    rectsAt = t;
+    if (t - elsAt > 900) collectKeep();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    keepRects = [];
+    for (var i = 0; i < keepEls.length; i++) {
+      var r = keepEls[i].getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      if (r.bottom < -40 || r.top > vh + 40 || r.right < -40 || r.left > vw + 40) continue;
+      keepRects.push(r);
     }
-    start();
+  }
+
+  function overlap(x, y, b, r, pad) {
+    var ox = Math.min(x + b.w + pad, r.right) - Math.max(x - pad, r.left);
+    var oy = Math.min(y + b.h + pad, r.bottom) - Math.max(y - pad, r.top);
+    return (ox > 0 && oy > 0) ? ox * oy : 0;
+  }
+
+  function cost(x, y, b, px, py) {
+    if (px > x - 10 && px < x + b.w + 10 && py > y - 10 && py < y + b.h + 10) return Infinity;
+    var total = 0;
+    for (var i = 0; i < keepRects.length; i++) total += overlap(x, y, b, keepRects[i], 4);
+    return total;
+  }
+
+  function aim(px, py) {
+    var b = box();
+    var spots = [
+      [px + GAP, py + GAP],                    /* trailing below-right */
+      [px - GAP - b.w, py + GAP],              /* below-left */
+      [px + GAP, py - GAP - b.h],              /* above-right */
+      [px - GAP - b.w, py - GAP - b.h],        /* above-left */
+      [px + GAP, py + GAP + b.h * 0.7],
+      [px - GAP - b.w, py + GAP + b.h * 0.7]
+    ];
+    var start = (pick >= 0 && pick < spots.length) ? pick : 0;
+    var order = [start];
+    for (var k = 0; k < spots.length; k++) if (k !== start) order.push(k);
+
+    var best = start, bestCost = Infinity, found = -1;
+    for (var oi = 0; oi < order.length; oi++) {
+      var idx = order[oi];
+      var x = clamp(spots[idx][0], b.minX, b.maxX);
+      var y = clamp(spots[idx][1], b.minY, b.maxY);
+      var c = cost(x, y, b, px, py);
+      if (c === 0) { found = idx; break; }
+      if (c < bestCost) { bestCost = c; best = idx; }
+    }
+    pick = (found >= 0) ? found : best;
+
+    var fx = clamp(spots[pick][0], b.minX, b.maxX);
+    var fy = clamp(spots[pick][1], b.minY, b.maxY);
+
+    /* no quadrant clears the pointer (tight viewport): use the roomier side */
+    if (cost(fx, fy, b, px, py) === Infinity) {
+      var roomBelow = b.maxY - py, roomAbove = py - b.minY;
+      var roomRight = b.maxX - px, roomLeft = px - b.minX;
+      fx = (roomRight >= roomLeft) ? Math.min(b.maxX, px + GAP) : Math.max(b.minX, px - GAP - b.w);
+      fy = (roomBelow >= roomAbove) ? Math.min(b.maxY, py + GAP) : Math.max(b.minY, py - GAP - b.h);
+    }
+
+    goal.x = fx;
+    goal.y = fy;
+    startLoop();
+  }
+
+  /* resting spot: bottom-right corner of the portrait, where the robot used to park */
+  function home(snap) {
+    var b = box();
+    var hr = hero.getBoundingClientRect();
+    goal.x = clamp(hr.right - b.w - 6, b.minX, b.maxX);
+    goal.y = clamp(hr.bottom - b.h, b.minY, b.maxY);
+    pick = -1;
+    for (var i = 0; i < pupils.length; i++) pupils[i].style.transform = 'translate(0px,0px)';
+    if (snap) { cur.x = goal.x; cur.y = goal.y; apply(); }
+    startLoop();
+  }
+
+  function apply() {
+    robot.style.transform = 'translate3d(' + Math.round(cur.x) + 'px,' + Math.round(cur.y) + 'px,0)';
   }
 
   function look() {
     if (!pointer) return;
-    var box = robot.getBoundingClientRect();
-    var ex = box.left + box.width / 2;
-    var ey = box.top + box.height * 0.44;
+    var r = robot.getBoundingClientRect();
+    var ex = r.left + r.width / 2;
+    var ey = r.top + r.height * 0.44;
     var dx = pointer.x - ex, dy = pointer.y - ey;
     var d = Math.sqrt(dx * dx + dy * dy) || 1;
-    var k = Math.min(1, d / 80);
+    var k = Math.min(1, d / 90);
     var px = (dx / d) * 2.4 * k;
     var py = (dy / d) * 2.4 * k;
-    pupils.forEach(function (p) {
-      p.style.transform = 'translate(' + px.toFixed(2) + 'px,' + py.toFixed(2) + 'px)';
-    });
+    for (var i = 0; i < pupils.length; i++) {
+      pupils[i].style.transform = 'translate(' + px.toFixed(2) + 'px,' + py.toFixed(2) + 'px)';
+    }
   }
 
   function frame() {
     var dx = goal.x - cur.x, dy = goal.y - cur.y;
-    if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2) {
-      cur.x = goal.x; cur.y = goal.y; setPos(); look(); running = false; return;
+    if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) {
+      cur.x = goal.x; cur.y = goal.y; apply(); look(); running = false; return;
     }
-    cur.x += dx * 0.085;
-    cur.y += dy * 0.085;
-    setPos(); look();
-    requestAnimationFrame(frame);
+    cur.x += dx * 0.11;
+    cur.y += dy * 0.11;
+    apply(); look();
+    window.requestAnimationFrame(frame);
   }
 
-  function start() {
-    if (running || reduce.matches || narrow.matches) return;
+  function startLoop() {
+    if (running || !live() || reduce.matches) return;
     running = true;
-    requestAnimationFrame(frame);
+    window.requestAnimationFrame(frame);
   }
 
-  function goHome() { pointer = null; goal.x = 0; goal.y = 0; start(); }
-
-  if (!reduce.matches && !narrow.matches) {
-    window.addEventListener('pointermove', function (e) {
-      pointer = { x: e.clientX, y: e.clientY };
-      aim(e.clientX, e.clientY);
-    }, { passive: true });
-    window.addEventListener('blur', goHome);
-    document.addEventListener('mouseleave', goHome);
+  /* ---------- modes: following (fixed) or parked in the hero (reduced motion) ---------- */
+  function applyMode() {
+    var park = reduce.matches || !live();
+    if (park) {
+      running = false;
+      pointer = null;
+      if (robot.parentNode !== hero) hero.appendChild(robot);
+      robot.classList.add('robot-parked');
+      robot.style.transform = '';
+    } else {
+      if (robot.parentNode !== document.body) document.body.appendChild(robot);
+      robot.classList.remove('robot-parked');
+      collectKeep();
+      refreshKeep(true);
+      if (!placed) { placed = true; home(true); } else { home(false); }
+    }
   }
+
+  window.addEventListener('pointermove', function (e) {
+    if (!live() || reduce.matches) return;
+    pointer = { x: e.clientX, y: e.clientY };
+    refreshKeep(false);
+    aim(e.clientX, e.clientY);
+  }, { passive: true });
+
+  var scrollTick = 0;
+  window.addEventListener('scroll', function () {
+    if (!live() || reduce.matches || !pointer) return;
+    if (scrollTick) return;
+    scrollTick = window.requestAnimationFrame(function () {
+      scrollTick = 0;
+      refreshKeep(true);
+      aim(pointer.x, pointer.y);
+    });
+  }, { passive: true });
 
   window.addEventListener('resize', function () {
-    cur.x = 0; cur.y = 0; goal.x = 0; goal.y = 0; setPos();
+    if (!live() || reduce.matches) return;
+    refreshKeep(true);
+    if (pointer) aim(pointer.x, pointer.y); else home(false);
   }, { passive: true });
+
+  window.addEventListener('blur', function () {
+    if (!live() || reduce.matches) return;
+    pointer = null;
+    home(false);
+  });
+  document.addEventListener('mouseleave', function () {
+    if (!live() || reduce.matches) return;
+    pointer = null;
+    home(false);
+  });
+
+  function onModeChange() { applyMode(); }
+  if (reduce.addEventListener) {
+    reduce.addEventListener('change', onModeChange);
+    narrow.addEventListener('change', onModeChange);
+    coarse.addEventListener('change', onModeChange);
+  } else if (reduce.addListener) {
+    reduce.addListener(onModeChange);
+    narrow.addListener(onModeChange);
+    coarse.addListener(onModeChange);
+  }
 
   /* blink */
   function blink() {
@@ -551,5 +794,12 @@
     clickTimer = window.setTimeout(function () { robot.classList.remove('is-click'); }, 830);
   }, true);
 
-  setPos();
+  collectKeep();
+  applyMode();
+  if (live() && !reduce.matches) {
+    window.requestAnimationFrame(function () { refreshKeep(true); home(true); });
+  }
+  /* the project cards and certificates arrive after the first paint */
+  window.setTimeout(function () { collectKeep(); refreshKeep(true); }, 1400);
+  window.setTimeout(function () { collectKeep(); refreshKeep(true); }, 3600);
 })();
