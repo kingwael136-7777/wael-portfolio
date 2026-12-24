@@ -454,6 +454,90 @@
     });
   }
 
+  /* ---------- spoken welcome ---------- */
+  (function () {
+    var audio = document.getElementById('intro-audio');
+    var chip = document.getElementById('intro-chip');
+    var label = document.getElementById('intro-label');
+    if (!audio || !chip) return;
+
+    var STORE_KEY = 'wael-intro-played';
+    var supported = !!(audio.canPlayType && audio.canPlayType('audio/mpeg') !== '');
+    if (!supported) { chip.hidden = true; return; }
+
+    var remembered = false;
+    try { remembered = window.sessionStorage.getItem(STORE_KEY) === '1'; } catch (err) {}
+
+    var state = remembered ? 'done' : 'idle';
+    var armed = !remembered && !window.location.hash;
+
+    function paint() {
+      chip.hidden = false;
+      chip.classList.toggle('is-playing', state === 'playing');
+      if (label) label.textContent = state === 'playing' ? 'Playing' : (state === 'done' ? 'Replay' : 'Welcome');
+      chip.setAttribute('aria-label',
+        state === 'playing' ? 'Stop the spoken welcome' :
+        state === 'done' ? 'Replay the spoken welcome' : 'Play the spoken welcome');
+    }
+
+    function remember() {
+      try { window.sessionStorage.setItem(STORE_KEY, '1'); } catch (err) {}
+    }
+
+    function fadeIn() {
+      var started = 0;
+      audio.volume = 0;
+      window.requestAnimationFrame(function step(now) {
+        if (!started) started = now;
+        var k = Math.min(1, (now - started) / 400);
+        audio.volume = 0.7 * k;
+        if (k < 1 && !audio.paused) window.requestAnimationFrame(step);
+      });
+    }
+
+    function play() {
+      if (state === 'playing') return;
+      if (document.querySelector('dialog[open]')) return;
+      armed = false;
+      try { audio.currentTime = 0; } catch (err) {}
+      state = 'playing';
+      remember();
+      paint();
+      var attempt = audio.play();
+      if (attempt && attempt.catch) {
+        attempt.catch(function () { state = 'idle'; paint(); });
+      }
+      fadeIn();
+    }
+
+    function stop() {
+      audio.pause();
+      state = 'idle';
+      paint();
+    }
+
+    chip.addEventListener('click', function () {
+      if (state === 'playing') stop(); else play();
+    });
+
+    audio.addEventListener('ended', function () { state = 'done'; paint(); });
+    audio.addEventListener('error', function () { chip.hidden = true; });
+
+    function firstGesture() {
+      if (!armed) return;
+      window.removeEventListener('scroll', firstGesture);
+      window.removeEventListener('click', firstGesture, true);
+      if (document.querySelector('dialog[open]')) return;
+      play();
+    }
+
+    if (armed) {
+      window.addEventListener('scroll', firstGesture, { passive: true });
+      window.addEventListener('click', firstGesture, true);
+    }
+    paint();
+  })();
+
   /* ---------- year ---------- */
   var yearNode = $('#year');
   if (yearNode) yearNode.textContent = new Date().getFullYear();
@@ -537,7 +621,7 @@
   var NAV_GAP = 8;   /* gap under the sticky nav */
 
   /* things the robot must not sit on top of: headings, links, buttons, the rails */
-  var KEEP_CLEAR = 'h1,h2,h3,h4,p,li,.btn,.cert-verify,.contact-cards a,.social-rail,.badge-card,.stat-num,.footer a,input,textarea,select';
+  var KEEP_CLEAR = 'h1,h2,h3,h4,p,li,.btn,.cert-verify,.contact-cards a,.social-rail,.badge-card,.stat-num,.footer a,input,textarea,select,.intro-chip';
 
   var cur = { x: 0, y: 0 };
   var goal = { x: 0, y: 0 };
